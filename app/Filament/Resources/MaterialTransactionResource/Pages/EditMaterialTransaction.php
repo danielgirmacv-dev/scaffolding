@@ -16,6 +16,9 @@ class EditMaterialTransaction extends EditRecord
     {
         return [
             Actions\ViewAction::make(),
+            Actions\DeleteAction::make()
+                ->modalDescription('Are you sure you want to delete this transaction? Any linked inter-site transfer record will also be deleted.')
+                ->using(fn (MaterialTransaction $record) => MaterialTransactionResource::deleteTransaction($record)),
         ];
     }
 

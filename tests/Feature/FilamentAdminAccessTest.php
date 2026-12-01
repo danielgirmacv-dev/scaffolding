@@ -7,6 +7,7 @@ use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\MaterialTransactionResource;
 use App\Filament\Resources\MaterialTransactionResource\Pages\CreateMaterialTransaction;
+use App\Filament\Resources\MaterialTransactionResource\Pages\EditMaterialTransaction;
 use App\Filament\Resources\RentalResource;
 use App\Filament\Resources\SiteResource;
 use App\Filament\Resources\UserResource;
@@ -334,5 +335,51 @@ class FilamentAdminAccessTest extends TestCase
             ->assertHasErrors(['data.quantity']);
 
         $this->assertStringContainsString('Available balance is', $component->html());
+    }
+
+    public function test_admin_can_delete_transaction_and_paired_transfer_while_non_admins_cannot(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $storeKeeper = User::where('email', 'storekeeper@eecproducts.com')->firstOrFail();
+        $engineer = User::where('email', 'epu.engineer@eecproducts.com')->firstOrFail();
+        $finance = User::where('email', 'finance@eecproducts.com')->firstOrFail();
+
+        $centralStore = Site::where('is_central_store', true)->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+
+        $transferOut = app(RecordMaterialTransaction::class)->execute([
+            'site_id' => $centralStore->id,
+            'material_id' => $material->id,
+            'direction' => 'transfer_out',
+            'quantity' => 10,
+            'to_site_id' => $epu->id,
+            'transaction_date' => now()->toDateString(),
+            'created_by' => $admin->id,
+            'status' => 'approved',
+        ]);
+
+        $pairedInId = $transferOut->linked_transaction_id;
+        $this->assertNotNull($pairedInId);
+
+        foreach ([$storeKeeper, $engineer, $finance] as $nonAdmin) {
+            $this->actingAs($nonAdmin);
+            $this->assertFalse(MaterialTransactionResource::canDelete($transferOut));
+            $this->assertFalse(MaterialTransactionResource::canDeleteAny());
+        }
+
+        $this->actingAs($admin);
+        $this->assertTrue(MaterialTransactionResource::canDelete($transferOut));
+        $this->assertTrue(MaterialTransactionResource::canDeleteAny());
+
+        Livewire::actingAs($admin)
+            ->test(EditMaterialTransaction::class, ['record' => $transferOut->getKey()])
+            ->callAction('delete')
+            ->assertRedirect(MaterialTransactionResource::getUrl('index'));
+
+        $this->assertDatabaseMissing('material_transactions', ['id' => $transferOut->id]);
+        $this->assertDatabaseMissing('material_transactions', ['id' => $pairedInId]);
     }
 }
