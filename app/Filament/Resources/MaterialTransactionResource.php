@@ -4,10 +4,12 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\MaterialTransactionResource\Pages;
 use App\Models\MaterialTransaction;
+use App\Models\Site;
 use App\Support\FilamentRoleAccess;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -93,12 +95,23 @@ class MaterialTransactionResource extends Resource
                             ->default(in_array('transfer_out', $allowedDirections, true) ? 'transfer_out' : ($allowedDirections[0] ?? null))
                             ->required()
                             ->live()
+                            ->afterStateUpdated(function (?string $state, Set $set): void {
+                                if (! in_array($state, ['transfer_out', 'out'], true)) {
+                                    $set('to_site_id', null);
+                                }
+
+                                if (! in_array($state, ['transfer_in', 'in'], true)) {
+                                    $set('from_site_id', null);
+                                }
+
+                                $set('maintenance_status', $state === 'damaged' ? 'in_maintenance' : 'none');
+                            })
                             ->columnSpanFull(),
                         Forms\Components\Select::make('site_id')
                             ->label(fn (Get $get): string => in_array($get('direction'), ['transfer_out', 'out'], true) ? 'Origin Site (From)' : 'Site')
                             ->relationship('site', 'name', fn (Builder $query) => $query->orderBy('name'))
                             ->required()
-                            ->default($user?->site_id)
+                            ->default($user?->site_id ?? Site::query()->where('is_central_store', true)->value('id'))
                             ->disabled($user?->isSiteEngineer() ?? false)
                             ->dehydrated()
                             ->searchable()
@@ -151,7 +164,9 @@ class MaterialTransactionResource extends Resource
                                 'scrapped' => 'Scrapped',
                             ])
                             ->default(fn (Get $get): string => $get('direction') === 'damaged' ? 'in_maintenance' : 'none')
-                            ->visible(fn (Get $get): bool => in_array($get('direction'), ['damaged', 'in', 'transfer_in'], true) || filled($get('maintenance_status'))),
+                            ->visible(fn (Get $get): bool => in_array($get('direction'), ['damaged', 'in', 'transfer_in'], true)
+                                || (filled($get('maintenance_status')) && $get('maintenance_status') !== 'none')
+                            ),
                         Forms\Components\Select::make('production_stage')
                             ->label('Production Stage')
                             ->options([

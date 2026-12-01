@@ -6,6 +6,7 @@ use App\Actions\Inventory\RecordMaterialTransaction;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\MaterialTransactionResource;
+use App\Filament\Resources\MaterialTransactionResource\Pages\CreateMaterialTransaction;
 use App\Filament\Resources\RentalResource;
 use App\Filament\Resources\SiteResource;
 use App\Filament\Resources\UserResource;
@@ -14,7 +15,9 @@ use App\Models\MaterialTransaction;
 use App\Models\Site;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -251,5 +254,85 @@ class FilamentAdminAccessTest extends TestCase
         $this->assertSame('transfer_in', $paired->direction);
         $this->assertSame($epu->id, $paired->site_id);
         $this->assertSame($centralStore->id, $paired->from_site_id);
+    }
+
+    public function test_create_material_transaction_buttons_create_and_create_another(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $centralStore = Site::where('is_central_store', true)->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+
+        // 1. "Create" button creates transaction + paired transfer_in and redirects
+        Livewire::actingAs($admin)
+            ->test(CreateMaterialTransaction::class)
+            ->set('data.direction', 'transfer_out')
+            ->set('data.site_id', $centralStore->id)
+            ->set('data.to_site_id', $epu->id)
+            ->set('data.material_id', $material->id)
+            ->set('data.quantity', 15)
+            ->set('data.transaction_date', now()->toDateString())
+            ->call('create')
+            ->assertHasNoErrors()
+            ->assertRedirect(MaterialTransactionResource::getUrl('index'));
+
+        $this->assertDatabaseHas('material_transactions', [
+            'site_id' => $centralStore->id,
+            'to_site_id' => $epu->id,
+            'material_id' => $material->id,
+            'direction' => 'transfer_out',
+            'quantity' => 15,
+        ]);
+
+        // 2. "Create & create another" button creates transaction and resets form without redirect
+        $component = Livewire::actingAs($admin)
+            ->test(CreateMaterialTransaction::class)
+            ->set('data.direction', 'transfer_out')
+            ->set('data.site_id', $centralStore->id)
+            ->set('data.to_site_id', $epu->id)
+            ->set('data.material_id', $material->id)
+            ->set('data.quantity', 12)
+            ->set('data.transaction_date', now()->toDateString())
+            ->call('createAnother')
+            ->assertHasNoErrors()
+            ->assertNoRedirect();
+
+        $this->assertSame('transfer_out', $component->get('data.direction'));
+        $this->assertEquals($centralStore->id, $component->get('data.site_id'));
+        $this->assertEquals($epu->id, $component->get('data.to_site_id'));
+        $this->assertNull($component->get('data.material_id'));
+        $this->assertNull($component->get('data.quantity'));
+        $this->assertDatabaseHas('material_transactions', [
+            'site_id' => $centralStore->id,
+            'to_site_id' => $epu->id,
+            'material_id' => $material->id,
+            'direction' => 'transfer_out',
+            'quantity' => 12,
+        ]);
+    }
+
+    public function test_create_material_transaction_maps_deficit_validation_error_to_form_field(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $centralStore = Site::where('is_central_store', true)->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+
+        $component = Livewire::actingAs($admin)
+            ->test(CreateMaterialTransaction::class)
+            ->set('data.direction', 'transfer_out')
+            ->set('data.site_id', $epu->id)
+            ->set('data.to_site_id', $centralStore->id)
+            ->set('data.material_id', $material->id)
+            ->set('data.quantity', 999999)
+            ->set('data.transaction_date', now()->toDateString())
+            ->call('create')
+            ->assertHasErrors(['data.quantity']);
+
+        $this->assertStringContainsString('Available balance is', $component->html());
     }
 }
