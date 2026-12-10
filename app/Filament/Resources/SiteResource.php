@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\SiteResource\Pages;
+use App\Filament\Resources\SiteResource\RelationManagers\TransactionsRelationManager;
 use App\Models\Site;
 use App\Support\FilamentRoleAccess;
 use Filament\Forms;
@@ -100,6 +101,7 @@ class SiteResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->recordUrl(fn (Site $record): string => static::getUrl('view', ['record' => $record]))
             ->columns([
                 Tables\Columns\TextColumn::make('code')
                     ->searchable()
@@ -237,6 +239,13 @@ class SiteResource extends Resource
                     Tables\Actions\ForceDeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            TransactionsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Actions\Inventory\RecordMaterialTransaction;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\MaterialResource;
+use App\Filament\Resources\MaterialResource\Pages\CreateMaterial;
 use App\Filament\Resources\MaterialTransactionResource;
 use App\Filament\Resources\MaterialTransactionResource\Pages\CreateMaterialTransaction;
-use App\Filament\Resources\MaterialTransactionResource\Pages\EditMaterialTransaction;
 use App\Filament\Resources\RentalResource;
 use App\Filament\Resources\SiteResource;
+use App\Filament\Resources\SiteResource\Pages\ViewSite;
+use App\Filament\Resources\SiteResource\RelationManagers\TransactionsRelationManager;
 use App\Filament\Resources\UserResource;
 use App\Models\Material;
 use App\Models\MaterialTransaction;
@@ -337,49 +339,82 @@ class FilamentAdminAccessTest extends TestCase
         $this->assertStringContainsString('Available balance is', $component->html());
     }
 
-    public function test_admin_can_delete_transaction_and_paired_transfer_while_non_admins_cannot(): void
+    public function test_material_transactions_cannot_be_deleted(): void
     {
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
-
         $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
         $storeKeeper = User::where('email', 'storekeeper@eecproducts.com')->firstOrFail();
         $engineer = User::where('email', 'epu.engineer@eecproducts.com')->firstOrFail();
         $finance = User::where('email', 'finance@eecproducts.com')->firstOrFail();
 
-        $centralStore = Site::where('is_central_store', true)->firstOrFail();
-        $epu = Site::where('code', 'EPU')->firstOrFail();
-        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+        $tx = MaterialTransaction::firstOrFail();
 
-        $transferOut = app(RecordMaterialTransaction::class)->execute([
-            'site_id' => $centralStore->id,
-            'material_id' => $material->id,
-            'direction' => 'transfer_out',
-            'quantity' => 10,
-            'to_site_id' => $epu->id,
-            'transaction_date' => now()->toDateString(),
-            'created_by' => $admin->id,
-            'status' => 'approved',
-        ]);
-
-        $pairedInId = $transferOut->linked_transaction_id;
-        $this->assertNotNull($pairedInId);
-
-        foreach ([$storeKeeper, $engineer, $finance] as $nonAdmin) {
-            $this->actingAs($nonAdmin);
-            $this->assertFalse(MaterialTransactionResource::canDelete($transferOut));
+        foreach ([$admin, $storeKeeper, $engineer, $finance] as $user) {
+            $this->actingAs($user);
+            $this->assertFalse(MaterialTransactionResource::canDelete($tx));
             $this->assertFalse(MaterialTransactionResource::canDeleteAny());
         }
+    }
 
-        $this->actingAs($admin);
-        $this->assertTrue(MaterialTransactionResource::canDelete($transferOut));
-        $this->assertTrue(MaterialTransactionResource::canDeleteAny());
+    public function test_clicking_site_shows_site_transaction_details(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(SiteResource::getUrl('view', ['record' => $epu]))
+            ->assertOk();
+
+        $component = Livewire::actingAs($admin)
+            ->test(TransactionsRelationManager::class, [
+                'ownerRecord' => $epu,
+                'pageClass' => ViewSite::class,
+            ]);
+
+        $component->assertOk();
+        $this->assertStringContainsString('WB-EPU-0101', $component->html());
+    }
+
+    public function test_admin_and_store_keeper_can_create_material(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
 
         Livewire::actingAs($admin)
-            ->test(EditMaterialTransaction::class, ['record' => $transferOut->getKey()])
-            ->callAction('delete')
-            ->assertRedirect(MaterialTransactionResource::getUrl('index'));
+            ->test(CreateMaterial::class)
+            ->set('data.item_code', 'SCAF-TEST-99')
+            ->set('data.name', 'Test Scaffolding Tube 99')
+            ->set('data.category', 'Scaffolding')
+            ->set('data.unit_of_measure', 'Pcs')
+            ->set('data.market_rate_per_day', 5.0)
+            ->set('data.eeig_discount_percent', 25.0)
+            ->set('data.depreciation_rate_per_day', 0.5)
+            ->set('data.replacement_cost', 500.0)
+            ->call('create')
+            ->assertHasNoErrors();
 
-        $this->assertDatabaseMissing('material_transactions', ['id' => $transferOut->id]);
-        $this->assertDatabaseMissing('material_transactions', ['id' => $pairedInId]);
+        $this->assertDatabaseHas('materials', [
+            'item_code' => 'SCAF-TEST-99',
+            'name' => 'Test Scaffolding Tube 99',
+            'category' => 'Scaffolding',
+        ]);
+    }
+
+    public function test_company_balance_sheet_site_badges_link_to_site_detail(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $centralStore = Site::where('is_central_store', true)->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+
+        $response = $this->actingAs($admin)
+            ->get('/admin/company-balance-sheet')
+            ->assertOk();
+
+        $response->assertSee(SiteResource::getUrl('view', ['record' => $centralStore]), false);
+        $response->assertSee(SiteResource::getUrl('view', ['record' => $epu]), false);
     }
 }

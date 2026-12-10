@@ -62,20 +62,48 @@
                             <th class="p-2.5 font-bold sticky left-0 z-30 bg-gray-100 dark:bg-gray-900 min-w-[100px]">SKU</th>
                             <th class="p-2.5 font-bold sticky left-[100px] z-30 bg-gray-100 dark:bg-gray-900 min-w-[220px]">Material Description</th>
                             <th class="p-2.5 font-bold min-w-[65px] text-center">Unit</th>
+                            @php
+                                $currentUser = \App\Support\FilamentRoleAccess::user();
+                            @endphp
                             @foreach($sites as $site)
                                 @php
-                                    $badgeClass = match(true) {
-                                        $site->isCentralStore() => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300',
-                                        $site->isSubStore() => 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300',
-                                        $site->isProduction() => 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-300',
-                                        $site->isOutOfAddis() => 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-300',
-                                        default => 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-blue-300',
+                                    [$badgeClass, $badgeStyle] = match(true) {
+                                        $site->isCentralStore() => [
+                                            'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300',
+                                            'background-color: #d1fae5; color: #065f46; border-color: #34d399;',
+                                        ],
+                                        $site->isSubStore() => [
+                                            'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300',
+                                            'background-color: #fef3c7; color: #92400e; border-color: #fbbf24;',
+                                        ],
+                                        $site->isProduction() => [
+                                            'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-300',
+                                            'background-color: #f3e8ff; color: #6b21a8; border-color: #c084fc;',
+                                        ],
+                                        $site->isOutOfAddis() => [
+                                            'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-300',
+                                            'background-color: #ffe4e6; color: #9f1239; border-color: #fb7185;',
+                                        ],
+                                        default => [
+                                            'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-blue-300',
+                                            'background-color: #dbeafe; color: #1e40af; border-color: #60a5fa;',
+                                        ],
                                     };
+                                    $canClickSite = ! ($currentUser?->isSiteEngineer() && $currentUser->site_id !== $site->id);
                                 @endphp
                                 <th class="p-2 text-right min-w-[85px] font-semibold">
-                                    <span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border {{ $badgeClass }}" title="{{ $site->name }} ({{ $site->type_label }})">
-                                        {{ $site->code }}
-                                    </span>
+                                    @if($canClickSite)
+                                        <a href="{{ \App\Filament\Resources\SiteResource::getUrl('view', ['record' => $site]) }}"
+                                           style="{{ $badgeStyle }}"
+                                           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border shadow-sm {{ $badgeClass }} hover:brightness-95 hover:underline transition cursor-pointer"
+                                           title="View {{ $site->name }} ({{ $site->type_label }}) transactions">
+                                            {{ $site->code }}
+                                        </a>
+                                    @else
+                                        <span style="{{ $badgeStyle }}" class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold border {{ $badgeClass }}" title="{{ $site->name }} ({{ $site->type_label }})">
+                                            {{ $site->code }}
+                                        </span>
+                                    @endif
                                 </th>
                             @endforeach
                             <th class="p-2.5 text-right min-w-[95px] font-bold bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white sticky right-0 z-20">Total</th>

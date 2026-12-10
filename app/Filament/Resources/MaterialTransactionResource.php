@@ -14,8 +14,6 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 
 class MaterialTransactionResource extends Resource
@@ -59,26 +57,12 @@ class MaterialTransactionResource extends Resource
 
     public static function canDelete($record): bool
     {
-        return FilamentRoleAccess::isAdmin();
+        return false;
     }
 
     public static function canDeleteAny(): bool
     {
-        return FilamentRoleAccess::isAdmin();
-    }
-
-    /**
-     * Delete a transaction along with its paired inter-site transfer record, if any.
-     */
-    public static function deleteTransaction(MaterialTransaction $record): bool
-    {
-        return DB::transaction(function () use ($record): bool {
-            if ($record->linked_transaction_id) {
-                MaterialTransaction::whereKey($record->linked_transaction_id)->delete();
-            }
-
-            return (bool) $record->delete();
-        });
+        return false;
     }
 
     public static function getEloquentQuery(): Builder
@@ -321,9 +305,6 @@ class MaterialTransactionResource extends Resource
             ->actions([
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make()
-                    ->modalDescription('Are you sure you want to delete this transaction? Any linked inter-site transfer record will also be deleted.')
-                    ->using(fn (MaterialTransaction $record) => static::deleteTransaction($record)),
                 Tables\Actions\Action::make('approve')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
@@ -360,15 +341,7 @@ class MaterialTransactionResource extends Resource
                         }
                     }),
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make()
-                        ->modalDescription('Are you sure you want to delete the selected transactions? Any linked inter-site transfer records will also be deleted.')
-                        ->using(fn (Collection $records) => $records->each(
-                            fn (MaterialTransaction $record) => static::deleteTransaction($record)
-                        )),
-                ]),
-            ]);
+            ->bulkActions([]);
     }
 
     public static function getPages(): array
