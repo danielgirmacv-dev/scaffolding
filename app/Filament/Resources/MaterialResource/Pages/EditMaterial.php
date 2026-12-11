@@ -16,19 +16,7 @@ class EditMaterial extends EditRecord
     {
         return [
             Actions\ViewAction::make(),
-            Actions\DeleteAction::make()
-                ->before(function (Actions\DeleteAction $action, Material $record): void {
-                    if ($record->transactions()->exists() || $record->rentals()->exists() || $record->rentalItems()->exists()) {
-                        Notification::make()
-                            ->danger()
-                            ->title('Cannot Delete Material')
-                            ->body("Material '{$record->name}' has existing ledger transactions or rental records and cannot be deleted. Consider deactivating it instead.")
-                            ->persistent()
-                            ->send();
-
-                        $action->halt();
-                    }
-                }),
+            Actions\DeleteAction::make(),
             Actions\RestoreAction::make(),
             Actions\ForceDeleteAction::make()
                 ->before(function (Actions\ForceDeleteAction $action, Material $record): void {

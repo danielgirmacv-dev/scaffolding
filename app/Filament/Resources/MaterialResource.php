@@ -12,7 +12,6 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Number;
 
@@ -43,11 +42,21 @@ class MaterialResource extends Resource
 
     public static function canDelete($record): bool
     {
+        return FilamentRoleAccess::canManageMaterials();
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return FilamentRoleAccess::canManageMaterials();
+    }
+
+    public static function canForceDelete($record): bool
+    {
         if (! FilamentRoleAccess::canManageMaterials()) {
             return false;
         }
 
-        // Prevent deletion if material is referenced in transactions, rentals, or rental items
+        // Prevent permanent deletion if material is referenced in transactions, rentals, or rental items
         if ($record instanceof Material) {
             return ! $record->transactions()->exists()
                 && ! $record->rentals()->exists()
@@ -166,19 +175,7 @@ class MaterialResource extends Resource
             ->actions([
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make()
-                    ->before(function (Tables\Actions\DeleteAction $action, Material $record): void {
-                        if ($record->transactions()->exists() || $record->rentals()->exists() || $record->rentalItems()->exists()) {
-                            Notification::make()
-                                ->danger()
-                                ->title('Cannot Delete Material')
-                                ->body("Material '{$record->name}' has existing ledger transactions or rental records and cannot be deleted. Consider deactivating it instead.")
-                                ->persistent()
-                                ->send();
-
-                            $action->halt();
-                        }
-                    }),
+                Tables\Actions\DeleteAction::make(),
                 Tables\Actions\RestoreAction::make(),
                 Tables\Actions\ForceDeleteAction::make()
                     ->before(function (Tables\Actions\ForceDeleteAction $action, Material $record): void {
@@ -196,34 +193,7 @@ class MaterialResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make()
-                        ->action(function (Collection $records): void {
-                            $deleted = 0;
-                            $skipped = 0;
-
-                            foreach ($records as $record) {
-                                if ($record->transactions()->exists() || $record->rentals()->exists() || $record->rentalItems()->exists()) {
-                                    $skipped++;
-                                } else {
-                                    $record->delete();
-                                    $deleted++;
-                                }
-                            }
-
-                            if ($skipped > 0) {
-                                Notification::make()
-                                    ->warning()
-                                    ->title('Bulk Delete Warning')
-                                    ->body("Deleted {$deleted} materials. Skipped {$skipped} materials because they have active ledger or rental history.")
-                                    ->persistent()
-                                    ->send();
-                            } else {
-                                Notification::make()
-                                    ->success()
-                                    ->title("{$deleted} materials deleted successfully.")
-                                    ->send();
-                            }
-                        }),
+                    Tables\Actions\DeleteBulkAction::make(),
                     Tables\Actions\RestoreBulkAction::make(),
                     Tables\Actions\ForceDeleteBulkAction::make(),
                 ]),

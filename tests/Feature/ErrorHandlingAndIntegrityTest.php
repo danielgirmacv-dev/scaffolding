@@ -25,16 +25,21 @@ class ErrorHandlingAndIntegrityTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    public function test_material_with_transactions_cannot_be_deleted_via_can_delete(): void
+    public function test_material_with_transactions_cannot_be_permanently_deleted_but_can_be_soft_deleted(): void
     {
         $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
         $this->actingAs($admin);
 
         $materialWithTx = Material::whereHas('transactions')->firstOrFail();
 
-        $this->assertFalse(
+        $this->assertTrue(
             MaterialResource::canDelete($materialWithTx),
-            'Materials with existing transactions should not be deletable.'
+            'Admins and store keepers should see the soft-delete button on all materials.'
+        );
+
+        $this->assertFalse(
+            MaterialResource::canForceDelete($materialWithTx),
+            'Materials with existing transactions should not be permanently deletable.'
         );
 
         $unusedMaterial = Material::create([
@@ -50,8 +55,8 @@ class ErrorHandlingAndIntegrityTest extends TestCase
         ]);
 
         $this->assertTrue(
-            MaterialResource::canDelete($unusedMaterial),
-            'Unused materials without transactions or rentals should be deletable.'
+            MaterialResource::canForceDelete($unusedMaterial),
+            'Unused materials without transactions or rentals should be permanently deletable.'
         );
     }
 
