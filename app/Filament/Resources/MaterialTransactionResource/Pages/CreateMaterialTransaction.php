@@ -39,6 +39,8 @@ class CreateMaterialTransaction extends CreateRecord
                 'from_site_id' => $data['from_site_id'] ?? null,
                 'to_site_id' => $data['to_site_id'] ?? null,
                 'ref_no' => $data['ref_no'] ?? null,
+                'supplier_name' => $data['supplier_name'] ?? null,
+                'supplier_contact' => $data['supplier_contact'] ?? null,
                 'transaction_date' => $data['transaction_date'],
                 'notes' => $data['notes'] ?? null,
                 'status' => $status,
@@ -76,6 +78,8 @@ class CreateMaterialTransaction extends CreateRecord
                 'from_site_id',
                 'transaction_date',
                 'ref_no',
+                'supplier_name',
+                'supplier_contact',
                 'maintenance_status',
                 'production_stage',
             ])

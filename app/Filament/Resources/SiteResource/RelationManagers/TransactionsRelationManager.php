@@ -71,6 +71,11 @@ class TransactionsRelationManager extends RelationManager
                     ->placeholder('—')
                     ->searchable()
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('supplier_name')
+                    ->label('Supplier')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\BadgeColumn::make('status')
                     ->colors([
                         'warning' => 'pending_approval',

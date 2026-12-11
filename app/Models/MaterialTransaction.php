@@ -27,6 +27,8 @@ class MaterialTransaction extends Model
         'to_site_id',
         'linked_transaction_id',
         'ref_no',
+        'supplier_name',
+        'supplier_contact',
         'transaction_date',
         'notes',
         'status',

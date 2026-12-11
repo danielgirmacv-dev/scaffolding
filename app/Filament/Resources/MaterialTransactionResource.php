@@ -184,6 +184,20 @@ class MaterialTransactionResource extends Resource
                         Forms\Components\Textarea::make('notes')
                             ->columnSpanFull(),
                     ]),
+                Forms\Components\Section::make('Supplier Details')
+                    ->description('Record the supplier when receiving material into a site or depot.')
+                    ->columns(2)
+                    ->visible(fn (Get $get): bool => $get('direction') === 'in')
+                    ->schema([
+                        Forms\Components\TextInput::make('supplier_name')
+                            ->label('Supplier Name')
+                            ->placeholder('e.g. ABC Scaffolding Supply')
+                            ->maxLength(150),
+                        Forms\Components\TextInput::make('supplier_contact')
+                            ->label('Supplier Contact / Phone')
+                            ->placeholder('e.g. +251 911 000 000')
+                            ->maxLength(100),
+                    ]),
             ]);
     }
 
@@ -266,6 +280,11 @@ class MaterialTransactionResource extends Resource
                 Tables\Columns\TextColumn::make('creator.name')
                     ->label('Created by')
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('supplier_name')
+                    ->label('Supplier')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')

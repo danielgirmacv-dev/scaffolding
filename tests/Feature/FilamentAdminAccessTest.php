@@ -442,6 +442,8 @@ class FilamentAdminAccessTest extends TestCase
             ->set('data.material_id', $material->id)
             ->set('data.quantity', 25)
             ->set('data.transaction_date', now()->toDateString())
+            ->set('data.supplier_name', 'Addis Steel Supply')
+            ->set('data.supplier_contact', '+251911223344')
             ->call('create')
             ->assertHasNoErrors();
 
@@ -450,6 +452,8 @@ class FilamentAdminAccessTest extends TestCase
             'material_id' => $material->id,
             'direction' => 'in',
             'quantity' => 25,
+            'supplier_name' => 'Addis Steel Supply',
+            'supplier_contact' => '+251911223344',
         ]);
     }
 }
