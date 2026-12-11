@@ -164,6 +164,17 @@ class SiteResource extends Resource
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
+                Tables\Actions\Action::make('add_material')
+                    ->label('Add Material')
+                    ->icon('heroicon-o-plus-circle')
+                    ->color('success')
+                    ->url(fn (Site $record): string => MaterialTransactionResource::getUrl('create', [
+                        'site_id' => $record->getKey(),
+                        'direction' => 'in',
+                    ]))
+                    ->visible(fn (): bool => FilamentRoleAccess::canCreateTransactions()
+                        && in_array('in', FilamentRoleAccess::allowedTransactionDirections(), true)
+                    ),
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()

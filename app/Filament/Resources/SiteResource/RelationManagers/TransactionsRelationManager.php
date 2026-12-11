@@ -105,10 +105,23 @@ class TransactionsRelationManager extends RelationManager
                     ->relationship('material', 'name'),
             ])
             ->headerActions([
+                Tables\Actions\Action::make('add_material')
+                    ->label('Add Material to Site')
+                    ->icon('heroicon-o-plus-circle')
+                    ->color('success')
+                    ->url(fn (): string => MaterialTransactionResource::getUrl('create', [
+                        'site_id' => $this->getOwnerRecord()->getKey(),
+                        'direction' => 'in',
+                    ]))
+                    ->visible(fn (): bool => FilamentRoleAccess::canCreateTransactions()
+                        && in_array('in', FilamentRoleAccess::allowedTransactionDirections(), true)
+                    ),
                 Tables\Actions\Action::make('create_transaction')
                     ->label('New Transaction')
-                    ->icon('heroicon-o-plus')
-                    ->url(fn (): string => MaterialTransactionResource::getUrl('create'))
+                    ->icon('heroicon-o-arrows-right-left')
+                    ->url(fn (): string => MaterialTransactionResource::getUrl('create', [
+                        'site_id' => $this->getOwnerRecord()->getKey(),
+                    ]))
                     ->visible(fn (): bool => FilamentRoleAccess::canCreateTransactions()),
             ])
             ->actions([

@@ -86,15 +86,37 @@ class CreateMaterialTransaction extends CreateRecord
 
     protected function fillForm(): void
     {
-        if ($this->createAnotherPreserved === []) {
+        if ($this->createAnotherPreserved !== []) {
+            $this->callHook('beforeFill');
+            $this->form->fill($this->createAnotherPreserved);
+            $this->createAnotherPreserved = [];
+            $this->callHook('afterFill');
+
+            return;
+        }
+
+        $prefill = [];
+        $user = FilamentRoleAccess::user();
+        $allowedDirections = FilamentRoleAccess::allowedTransactionDirections();
+
+        $requestedDirection = request()->query('direction');
+        if (is_string($requestedDirection) && in_array($requestedDirection, $allowedDirections, true)) {
+            $prefill['direction'] = $requestedDirection;
+        }
+
+        $requestedSiteId = request()->query('site_id');
+        if (is_numeric($requestedSiteId) && ! ($user?->isSiteEngineer() ?? false)) {
+            $prefill['site_id'] = (int) $requestedSiteId;
+        }
+
+        if ($prefill === []) {
             parent::fillForm();
 
             return;
         }
 
         $this->callHook('beforeFill');
-        $this->form->fill($this->createAnotherPreserved);
-        $this->createAnotherPreserved = [];
+        $this->form->fill($prefill);
         $this->callHook('afterFill');
     }
 

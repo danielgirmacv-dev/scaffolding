@@ -417,4 +417,39 @@ class FilamentAdminAccessTest extends TestCase
         $response->assertSee(SiteResource::getUrl('view', ['record' => $centralStore]), false);
         $response->assertSee(SiteResource::getUrl('view', ['record' => $epu]), false);
     }
+
+    public function test_add_material_to_site_prefills_site_and_in_direction(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(SiteResource::getUrl('view', ['record' => $epu]))
+            ->assertOk()
+            ->assertSee('Add Material');
+
+        Livewire::actingAs($admin)
+            ->withQueryParams([
+                'site_id' => $epu->id,
+                'direction' => 'in',
+            ])
+            ->test(CreateMaterialTransaction::class)
+            ->assertSet('data.site_id', $epu->id)
+            ->assertSet('data.direction', 'in')
+            ->set('data.material_id', $material->id)
+            ->set('data.quantity', 25)
+            ->set('data.transaction_date', now()->toDateString())
+            ->call('create')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('material_transactions', [
+            'site_id' => $epu->id,
+            'material_id' => $material->id,
+            'direction' => 'in',
+            'quantity' => 25,
+        ]);
+    }
 }
