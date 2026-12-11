@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Inventory\RecordMaterialTransaction;
+use App\Filament\Pages\CostSummaryReport;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\MaterialResource\Pages\CreateMaterial;
@@ -455,5 +456,25 @@ class FilamentAdminAccessTest extends TestCase
             'supplier_name' => 'Addis Steel Supply',
             'supplier_contact' => '+251911223344',
         ]);
+    }
+
+    public function test_cost_summary_compute_monthly_rentals_action_populates_period(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $period = now()->format('Y-m');
+
+        $component = Livewire::actingAs($admin)
+            ->test(CostSummaryReport::class)
+            ->set('period', $period)
+            ->callAction('compute_rentals')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('rentals', [
+            'billing_period' => $period,
+        ]);
+
+        $this->assertStringContainsString('EPU', $component->html());
     }
 }

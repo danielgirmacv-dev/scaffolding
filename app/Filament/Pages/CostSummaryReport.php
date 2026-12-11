@@ -2,8 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Inventory\CalculateRentalCost;
 use App\Services\Reports\ConsolidationReportService;
 use App\Support\FilamentRoleAccess;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Livewire\Attributes\Url;
 
@@ -34,6 +37,30 @@ class CostSummaryReport extends Page
         if (empty($this->period)) {
             $this->period = now()->format('Y-m');
         }
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('compute_rentals')
+                ->label('Compute Monthly Rentals')
+                ->icon('heroicon-o-calculator')
+                ->color('primary')
+                ->requiresConfirmation()
+                ->modalHeading('Compute Monthly Rentals')
+                ->modalDescription(fn (): string => "Calculate and snapshot rental costs for all active project sites for billing period {$this->period} (including 15% VAT)?")
+                ->visible(fn (): bool => FilamentRoleAccess::canManageRentals())
+                ->action(function (CalculateRentalCost $calculator): void {
+                    $rentals = $calculator->computeForPeriod($this->period);
+                    $totalCost = (float) $rentals->sum('grand_total_cost');
+
+                    Notification::make()
+                        ->success()
+                        ->title("Rentals computed for {$this->period}")
+                        ->body("Generated {$rentals->count()} rental line items totaling ETB ".number_format($totalCost, 2).'.')
+                        ->send();
+                }),
+        ];
     }
 
     /**
