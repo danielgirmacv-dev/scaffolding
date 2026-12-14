@@ -30,7 +30,7 @@ class ConsolidationReportService
      * Replaces "COST summary" sheet: High-level rollup per site for a billing period.
      *
      * @param  string  $billingPeriod  Format YYYY-MM
-     * @return Collection<int, object{site_id: int, site_code: string, site_name: string, client: string|null, total_items_rented: int, subtotal_cost: float, vat_amount: float, grand_total_cost: float}>
+     * @return Collection<int, object{site_id: int, site_code: string, site_name: string, client: string|null, total_items_rented: int, depreciation_cost: float, subtotal_cost: float, vat_amount: float, grand_total_cost: float}>
      */
     public function getCostSummaryReport(string $billingPeriod): Collection
     {
@@ -41,6 +41,7 @@ class ConsolidationReportService
                 s.name as site_name,
                 s.client,
                 COUNT(r.id) as total_items_rented,
+                COALESCE(SUM(r.depreciation_rate_snapshot * r.quantity_on_rent * r.days_used), 0) as depreciation_cost,
                 COALESCE(SUM(r.subtotal_cost), 0) as subtotal_cost,
                 COALESCE(SUM(r.vat_amount), 0) as vat_amount,
                 COALESCE(SUM(r.grand_total_cost), 0) as grand_total_cost
@@ -54,6 +55,7 @@ class ConsolidationReportService
         ", [$billingPeriod]);
 
         return collect($rows)->map(function ($row) {
+            $row->depreciation_cost = (float) $row->depreciation_cost;
             $row->subtotal_cost = (float) $row->subtotal_cost;
             $row->vat_amount = (float) $row->vat_amount;
             $row->grand_total_cost = (float) $row->grand_total_cost;

@@ -56,6 +56,7 @@
                             <th class="p-3 font-bold min-w-[200px]">Project Name</th>
                             <th class="p-3 font-bold min-w-[180px]">Client</th>
                             <th class="p-3 text-center font-bold min-w-[100px]">Items Rented</th>
+                            <th class="p-3 text-right font-bold min-w-[140px]">Depreciation (ETB)</th>
                             <th class="p-3 text-right font-bold min-w-[140px]">Subtotal (ETB)</th>
                             <th class="p-3 text-right font-bold min-w-[120px]">15% VAT (ETB)</th>
                             <th class="p-3 text-right font-bold min-w-[150px]">Grand Total (ETB)</th>
@@ -68,13 +69,14 @@
                                 <td class="p-3 font-sans font-medium text-gray-900 dark:text-white">{{ $row->site_name }}</td>
                                 <td class="p-3 font-sans text-gray-500 dark:text-gray-400">{{ $row->client ?? '—' }}</td>
                                 <td class="p-3 text-center font-bold text-gray-700 dark:text-gray-300">{{ $row->total_items_rented }}</td>
+                                <td class="p-3 text-right text-rose-600 dark:text-rose-400">{{ number_format($row->depreciation_cost ?? 0, 2) }}</td>
                                 <td class="p-3 text-right text-gray-900 dark:text-white">{{ number_format($row->subtotal_cost, 2) }}</td>
                                 <td class="p-3 text-right text-amber-600 dark:text-amber-400">{{ number_format($row->vat_amount, 2) }}</td>
                                 <td class="p-3 text-right font-bold text-emerald-600 dark:text-emerald-400">{{ number_format($row->grand_total_cost, 2) }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="p-8 text-center text-gray-500 font-sans">
+                                <td colspan="8" class="p-8 text-center text-gray-500 font-sans">
                                     No rental records found for billing period {{ $period }}.
                                 </td>
                             </tr>
@@ -85,6 +87,7 @@
                             <tr>
                                 <td colspan="3" class="p-3 text-right uppercase font-sans text-gray-700 dark:text-gray-300">Total Company Rollup:</td>
                                 <td class="p-3 text-center text-blue-600 dark:text-blue-400">{{ number_format($totalItems, 0) }}</td>
+                                <td class="p-3 text-right text-rose-600 dark:text-rose-400">{{ number_format($totalDepreciation ?? 0, 2) }}</td>
                                 <td class="p-3 text-right text-gray-900 dark:text-white">{{ number_format($totalSubtotal, 2) }}</td>
                                 <td class="p-3 text-right text-amber-600 dark:text-amber-400">{{ number_format($totalVat, 2) }}</td>
                                 <td class="p-3 text-right text-emerald-600 dark:text-emerald-400">ETB {{ number_format($grandTotal, 2) }}</td>

@@ -476,5 +476,31 @@ class FilamentAdminAccessTest extends TestCase
         ]);
 
         $this->assertStringContainsString('EPU', $component->html());
+        $this->assertStringContainsString('Depreciation (ETB)', $component->html());
+    }
+
+    public function test_cost_summary_edit_material_rates_updates_depreciation_and_recomputes(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+        $period = now()->format('Y-m');
+
+        Livewire::actingAs($admin)
+            ->test(CostSummaryReport::class)
+            ->set('period', $period)
+            ->callAction('edit_material_rates', data: [
+                'material_id' => $material->id,
+                'market_rate_per_day' => 4.00,
+                'eeig_discount_percent' => 25.00,
+                'depreciation_rate_per_day' => 0.38,
+                'recompute_period' => true,
+            ])
+            ->assertHasNoErrors();
+
+        $material->refresh();
+        $this->assertSame(0.38, (float) $material->depreciation_rate_per_day);
+        $this->assertSame(2.62, (float) $material->effective_daily_rate);
     }
 }

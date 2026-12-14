@@ -7,6 +7,7 @@ use App\Models\Material;
 use App\Support\FilamentRoleAccess;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -111,25 +112,41 @@ class MaterialResource extends Resource
                             ->numeric()
                             ->required()
                             ->minValue(0)
-                            ->default(0),
+                            ->default(0)
+                            ->live(),
                         Forms\Components\TextInput::make('eeig_discount_percent')
                             ->numeric()
                             ->required()
                             ->minValue(0)
                             ->maxValue(100)
                             ->default(25)
-                            ->suffix('%'),
+                            ->suffix('%')
+                            ->helperText('Discount off market rate (0 = full rate, 25 = 25% off, 100 = free).')
+                            ->live(),
                         Forms\Components\TextInput::make('depreciation_rate_per_day')
+                            ->label('Depreciation rate per day')
                             ->numeric()
                             ->required()
                             ->minValue(0)
-                            ->default(0),
+                            ->default(0)
+                            ->live(),
                         Forms\Components\TextInput::make('replacement_cost')
                             ->numeric()
                             ->required()
                             ->minValue(0)
                             ->default(0)
                             ->prefix('ETB'),
+                        Forms\Components\Placeholder::make('effective_daily_rate_preview')
+                            ->label('Effective Daily Rate (ETB / day)')
+                            ->content(function (Get $get): string {
+                                $market = (float) ($get('market_rate_per_day') ?? 0);
+                                $discount = (float) ($get('eeig_discount_percent') ?? 0);
+                                $depreciation = (float) ($get('depreciation_rate_per_day') ?? 0);
+                                $effective = max(0.0, round(($market * (1 - ($discount / 100))) - $depreciation, 4));
+
+                                return 'ETB '.number_format($effective, 4).'  ((Market × (1 − Discount%)) − Depreciation)';
+                            })
+                            ->columnSpanFull(),
                     ]),
             ]);
     }
@@ -153,6 +170,12 @@ class MaterialResource extends Resource
                     ->formatStateUsing(fn ($state): string => extension_loaded('intl')
                         ? Number::format((float) $state, precision: 2)
                         : number_format((float) $state, 2)
+                    ),
+                Tables\Columns\TextColumn::make('depreciation_rate_per_day')
+                    ->label('Depr./day')
+                    ->formatStateUsing(fn ($state): string => extension_loaded('intl')
+                        ? Number::format((float) $state, precision: 4)
+                        : number_format((float) $state, 4)
                     ),
                 Tables\Columns\TextColumn::make('effective_daily_rate')
                     ->label('Effective/day')

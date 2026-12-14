@@ -56,12 +56,12 @@
             </div>
 
             <div class="overflow-x-auto" style="max-height: 70vh;">
-                <table class="w-full text-left border-collapse text-xs">
-                    <thead class="bg-gray-100 dark:bg-gray-900/90 text-gray-600 dark:text-gray-300 uppercase tracking-wider sticky top-0 z-20 backdrop-blur">
+                <table class="w-full text-left text-xs" style="border-collapse: separate; border-spacing: 0;">
+                    <thead class="bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-300 uppercase tracking-wider" style="position: sticky; top: 0; z-index: 20;">
                         <tr class="divide-x divide-gray-200 dark:divide-gray-800">
-                            <th class="p-2.5 font-bold sticky left-0 z-30 bg-gray-100 dark:bg-gray-900 min-w-[100px]">SKU</th>
-                            <th class="p-2.5 font-bold sticky left-[100px] z-30 bg-gray-100 dark:bg-gray-900 min-w-[220px]">Material Description</th>
-                            <th class="p-2.5 font-bold min-w-[65px] text-center">Unit</th>
+                            <th class="p-2.5 font-bold bg-gray-100 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" style="position: sticky; left: 0; z-index: 30; width: 115px; min-width: 115px; max-width: 115px;">SKU</th>
+                            <th class="p-2.5 font-bold bg-gray-100 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" style="position: sticky; left: 115px; z-index: 30; width: 240px; min-width: 240px; max-width: 240px; box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.08);">Material Description</th>
+                            <th class="p-2.5 font-bold text-center bg-gray-100 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" style="min-width: 65px;">Unit</th>
                             @php
                                 $currentUser = \App\Support\FilamentRoleAccess::user();
                             @endphp
@@ -91,7 +91,7 @@
                                     };
                                     $canClickSite = ! ($currentUser?->isSiteEngineer() && $currentUser->site_id !== $site->id);
                                 @endphp
-                                <th class="p-2 text-right min-w-[85px] font-semibold">
+                                <th class="p-2 text-right font-semibold bg-gray-100 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" style="min-width: 85px;">
                                     @if($canClickSite)
                                         <a href="{{ \App\Filament\Resources\SiteResource::getUrl('view', ['record' => $site]) }}"
                                            style="{{ $badgeStyle }}"
@@ -106,14 +106,14 @@
                                     @endif
                                 </th>
                             @endforeach
-                            <th class="p-2.5 text-right min-w-[95px] font-bold bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white sticky right-0 z-20">Total</th>
+                            <th class="p-2.5 text-right font-bold bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700" style="position: sticky; right: 0; z-index: 30; min-width: 95px; box-shadow: -4px 0 8px -2px rgba(0, 0, 0, 0.08);">Total</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-700/60 font-mono">
                         @forelse($materials as $mat)
                             <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-700/40 transition-colors divide-x divide-gray-200/50 dark:divide-gray-800/50">
-                                <td class="p-2 font-bold text-gray-500 dark:text-gray-400 sticky left-0 z-10 bg-white dark:bg-gray-800">{{ $mat->item_code }}</td>
-                                <td class="p-2 font-sans font-medium text-gray-900 dark:text-white sticky left-[100px] z-10 bg-white dark:bg-gray-800 truncate max-w-[220px]" title="{{ $mat->name }}">
+                                <td class="p-2 font-bold text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800" style="position: sticky; left: 0; z-index: 10; width: 115px; min-width: 115px; max-width: 115px;">{{ $mat->item_code }}</td>
+                                <td class="p-2 font-sans font-medium text-gray-900 dark:text-white bg-white dark:bg-gray-800 truncate" style="position: sticky; left: 115px; z-index: 10; width: 240px; min-width: 240px; max-width: 240px; box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.08);" title="{{ $mat->name }}">
                                     {{ $mat->name }}
                                 </td>
                                 <td class="p-2 text-center text-[11px] text-gray-500 dark:text-gray-400">{{ $mat->unit_of_measure }}</td>
@@ -128,7 +128,7 @@
                                 @php
                                     $tot = $totals[$mat->id] ?? 0.0;
                                 @endphp
-                                <td class="p-2 text-right font-bold {{ $tot > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($tot < 0 ? 'text-red-600' : 'text-gray-400') }} bg-gray-50/80 dark:bg-gray-800/90 sticky right-0 z-10">
+                                <td class="p-2 text-right font-bold {{ $tot > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($tot < 0 ? 'text-red-600' : 'text-gray-400') }} bg-gray-50 dark:bg-gray-800" style="position: sticky; right: 0; z-index: 10; min-width: 95px; box-shadow: -4px 0 8px -2px rgba(0, 0, 0, 0.08);">
                                     {{ number_format($tot, 0) }}
                                 </td>
                             </tr>
