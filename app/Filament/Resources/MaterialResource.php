@@ -131,11 +131,35 @@ class MaterialResource extends Resource
                             ->default(0)
                             ->live(),
                         Forms\Components\TextInput::make('replacement_cost')
+                            ->label('Purchase / Replacement Cost')
                             ->numeric()
                             ->required()
                             ->minValue(0)
                             ->default(0)
-                            ->prefix('ETB'),
+                            ->prefix('ETB')
+                            ->live(),
+                        Forms\Components\TextInput::make('useful_life_years')
+                            ->label('Useful Life (Years)')
+                            ->numeric()
+                            ->integer()
+                            ->required()
+                            ->minValue(1)
+                            ->maxValue(50)
+                            ->default(4)
+                            ->suffix('yrs')
+                            ->helperText('Fixed-asset lifespan (default: 4 years = 48 months / 1,440 days).')
+                            ->live(),
+                        Forms\Components\Placeholder::make('asset_depreciation_preview')
+                            ->label('Fixed-Asset Depreciation (Purchase Cost ÷ Useful Life)')
+                            ->content(function (Get $get): string {
+                                $cost = (float) ($get('replacement_cost') ?? 0);
+                                $years = max(1, (int) ($get('useful_life_years') ?? 4));
+                                $monthly = round($cost / ($years * 12), 4);
+                                $daily = round($cost / ($years * 12 * 30), 4);
+
+                                return 'ETB '.number_format($daily, 4).' / day   |   ETB '.number_format($monthly, 4)." / month ({$cost} ÷ {$years} yrs ÷ 12 mos)";
+                            })
+                            ->columnSpanFull(),
                         Forms\Components\Placeholder::make('effective_daily_rate_preview')
                             ->label('Effective Daily Rate (ETB / day)')
                             ->content(function (Get $get): string {
@@ -165,6 +189,21 @@ class MaterialResource extends Resource
                     ->badge(),
                 Tables\Columns\TextColumn::make('unit_of_measure')
                     ->label('Unit'),
+                Tables\Columns\TextColumn::make('replacement_cost')
+                    ->label('Unit Cost')
+                    ->formatStateUsing(fn ($state): string => 'ETB '.number_format((float) $state, 2))
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('useful_life_years')
+                    ->label('Life')
+                    ->formatStateUsing(fn ($state): string => ((int) ($state ?: 4)).' yrs')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('asset_daily_depreciation')
+                    ->label('Asset Depr./day')
+                    ->formatStateUsing(fn ($state): string => extension_loaded('intl')
+                        ? Number::format((float) $state, precision: 4)
+                        : number_format((float) $state, 4)
+                    )
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('market_rate_per_day')
                     ->label('Market/day')
                     ->formatStateUsing(fn ($state): string => extension_loaded('intl')

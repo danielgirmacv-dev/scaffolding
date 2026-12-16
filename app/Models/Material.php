@@ -25,6 +25,7 @@ class Material extends Model
         'eeig_discount_percent',
         'depreciation_rate_per_day',
         'replacement_cost',
+        'useful_life_years',
         'is_active',
     ];
 
@@ -38,6 +39,7 @@ class Material extends Model
             'eeig_discount_percent' => 'decimal:2',
             'depreciation_rate_per_day' => 'decimal:4',
             'replacement_cost' => 'decimal:2',
+            'useful_life_years' => 'integer',
             'is_active' => 'boolean',
         ];
     }
@@ -88,6 +90,36 @@ class Material extends Model
                 $effective = $discounted - (float) $this->depreciation_rate_per_day;
 
                 return max(0.0, round($effective, 4));
+            }
+        );
+    }
+
+    /**
+     * Straight-line monthly fixed-asset depreciation per unit:
+     * replacement_cost / (useful_life_years * 12)
+     */
+    protected function assetMonthlyDepreciation(): Attribute
+    {
+        return Attribute::make(
+            get: function (): float {
+                $years = max(1, (int) ($this->useful_life_years ?: 4));
+
+                return round((float) $this->replacement_cost / ($years * 12), 4);
+            }
+        );
+    }
+
+    /**
+     * Straight-line daily fixed-asset depreciation per unit (30-day month basis):
+     * replacement_cost / (useful_life_years * 12 * 30)
+     */
+    protected function assetDailyDepreciation(): Attribute
+    {
+        return Attribute::make(
+            get: function (): float {
+                $years = max(1, (int) ($this->useful_life_years ?: 4));
+
+                return round((float) $this->replacement_cost / ($years * 12 * 30), 4);
             }
         );
     }

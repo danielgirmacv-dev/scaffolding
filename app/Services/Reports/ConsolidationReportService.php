@@ -7,6 +7,7 @@ use App\Models\Material;
 use App\Models\MaterialTransaction;
 use App\Models\Rental;
 use App\Models\Site;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +63,150 @@ class ConsolidationReportService
 
             return $row;
         });
+    }
+
+    /**
+     * Fixed-Asset 4-Year Depreciation COST Summary across ALL sites for a billing period (YYYY-MM).
+     * Formula:
+     *   Asset Value = Qty on Site * Unit Replacement Cost
+     *   Monthly Cost (Depreciation) = Asset Value / (Useful Life Years * 12)
+     *   Daily Cost = Asset Value / (Useful Life Years * 12 * 30)
+     *   Grand Total = Monthly Cost + 15% VAT
+     *
+     * @return array{
+     *     period: string,
+     *     as_of_date: string,
+     *     sites: Collection<int, object>,
+     *     project_totals: array<string, float|int>,
+     *     internal_totals: array<string, float|int>,
+     *     overall_totals: array<string, float|int>
+     * }
+     */
+    public function getAssetCostSummaryReport(string $billingPeriod): array
+    {
+        $endOfMonth = Carbon::createFromFormat('Y-m', $billingPeriod)->endOfMonth()->toDateString();
+        $matrixData = $this->balanceAction->companyWideMatrix($endOfMonth);
+
+        $siteRows = collect();
+
+        foreach ($matrixData['sites'] as $site) {
+            $items = collect();
+
+            foreach ($matrixData['materials'] as $material) {
+                $qty = max(0.0, (float) ($matrixData['matrix'][$material->id][$site->id] ?? 0.0));
+
+                if ($qty <= 0) {
+                    continue;
+                }
+
+                $unitCost = (float) $material->replacement_cost;
+                $usefulLifeYears = max(1, (int) ($material->useful_life_years ?: 4));
+                $assetValue = round($qty * $unitCost, 2);
+                $monthlyDepr = round($assetValue / ($usefulLifeYears * 12), 2);
+                $dailyDepr = round($assetValue / ($usefulLifeYears * 12 * 30), 2);
+                $itemVat = round($monthlyDepr * 0.15, 2);
+                $itemTotal = round($monthlyDepr + $itemVat, 2);
+
+                $items->push((object) [
+                    'material_id' => $material->id,
+                    'item_code' => $material->item_code,
+                    'name' => $material->name,
+                    'category' => $material->category,
+                    'unit_of_measure' => $material->unit_of_measure,
+                    'qty' => $qty,
+                    'unit_cost' => $unitCost,
+                    'useful_life_years' => $usefulLifeYears,
+                    'asset_value' => $assetValue,
+                    'monthly_depreciation' => $monthlyDepr,
+                    'daily_depreciation' => $dailyDepr,
+                    'vat_amount' => $itemVat,
+                    'grand_total_cost' => $itemTotal,
+                ]);
+            }
+
+            $totalAssetValue = round((float) $items->sum('asset_value'), 2);
+            $monthlyCost = round((float) $items->sum('monthly_depreciation'), 2);
+            $dailyCost = round((float) $items->sum('daily_depreciation'), 2);
+            $vatAmount = round($monthlyCost * 0.15, 2);
+            $grandTotal = round($monthlyCost + $vatAmount, 2);
+            $isInternal = $site->isCentralStore() || $site->isSubStore() || $site->isProduction();
+
+            $siteRows->push((object) [
+                'site_id' => $site->id,
+                'site_code' => $site->code,
+                'site_name' => $site->name,
+                'client' => $site->client,
+                'type_label' => $site->type_label,
+                'is_internal' => $isInternal,
+                'materials_count' => $items->count(),
+                'total_units' => (float) $items->sum('qty'),
+                'total_asset_value' => $totalAssetValue,
+                'monthly_depreciation' => $monthlyCost,
+                'daily_depreciation' => $dailyCost,
+                'vat_amount' => $vatAmount,
+                'grand_total_cost' => $grandTotal,
+                'items' => $items->sortByDesc('asset_value')->values(),
+            ]);
+        }
+
+        // Order: Project sites first (highest asset value first), then Internal depots
+        $sortedSites = $siteRows->sortBy([
+            fn ($a, $b) => $a->is_internal <=> $b->is_internal,
+            fn ($a, $b) => $b->total_asset_value <=> $a->total_asset_value,
+            fn ($a, $b) => strcmp($a->site_name, $b->site_name),
+        ])->values();
+
+        $sumGroup = fn (Collection $group): array => [
+            'sites_count' => $group->where('materials_count', '>', 0)->count(),
+            'total_units' => round((float) $group->sum('total_units'), 2),
+            'asset_value' => round((float) $group->sum('total_asset_value'), 2),
+            'monthly_depreciation' => round((float) $group->sum('monthly_depreciation'), 2),
+            'vat_amount' => round((float) $group->sum('vat_amount'), 2),
+            'grand_total_cost' => round((float) $group->sum('grand_total_cost'), 2),
+        ];
+
+        $projectGroup = $sortedSites->where('is_internal', false);
+        $internalGroup = $sortedSites->where('is_internal', true);
+
+        return [
+            'period' => $billingPeriod,
+            'as_of_date' => $endOfMonth,
+            'sites' => $sortedSites,
+            'project_totals' => $sumGroup($projectGroup),
+            'internal_totals' => $sumGroup($internalGroup),
+            'overall_totals' => $sumGroup($sortedSites),
+        ];
+    }
+
+    /**
+     * Multi-month overall company scaffolding cost summary ending at $endPeriod.
+     *
+     * @return Collection<int, object{period: string, label: string, active_sites: int, total_asset_value: float, monthly_depreciation: float, vat_amount: float, grand_total_cost: float, project_grand_total: float, internal_grand_total: float}>
+     */
+    public function getOverallMonthlyAssetTrend(string $endPeriod, int $monthsCount = 6): Collection
+    {
+        $anchor = Carbon::createFromFormat('Y-m', $endPeriod)->startOfMonth();
+        $trend = collect();
+
+        for ($i = $monthsCount - 1; $i >= 0; $i--) {
+            $month = $anchor->copy()->subMonths($i);
+            $ym = $month->format('Y-m');
+            $summary = $this->getAssetCostSummaryReport($ym);
+
+            $trend->push((object) [
+                'period' => $ym,
+                'label' => $month->format('M Y'),
+                'active_sites' => (int) $summary['overall_totals']['sites_count'],
+                'total_asset_value' => (float) $summary['overall_totals']['asset_value'],
+                'monthly_depreciation' => (float) $summary['overall_totals']['monthly_depreciation'],
+                'vat_amount' => (float) $summary['overall_totals']['vat_amount'],
+                'grand_total_cost' => (float) $summary['overall_totals']['grand_total_cost'],
+                'project_grand_total' => (float) $summary['project_totals']['grand_total_cost'],
+                'internal_grand_total' => (float) $summary['internal_totals']['grand_total_cost'],
+            ]);
+        }
+
+        return $trend;
     }
 
     /**

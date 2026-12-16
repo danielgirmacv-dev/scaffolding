@@ -476,7 +476,8 @@ class FilamentAdminAccessTest extends TestCase
         ]);
 
         $this->assertStringContainsString('EPU', $component->html());
-        $this->assertStringContainsString('Depreciation (ETB)', $component->html());
+        $this->assertStringContainsString('Monthly Depr. (ETB)', $component->html());
+        $this->assertStringContainsString('OVERALL COMPANY SCAFFOLDING TOTAL', $component->html());
     }
 
     public function test_cost_summary_edit_material_rates_updates_depreciation_and_recomputes(): void
@@ -492,6 +493,8 @@ class FilamentAdminAccessTest extends TestCase
             ->set('period', $period)
             ->callAction('edit_material_rates', data: [
                 'material_id' => $material->id,
+                'replacement_cost' => 585.00,
+                'useful_life_years' => 4,
                 'market_rate_per_day' => 4.00,
                 'eeig_discount_percent' => 25.00,
                 'depreciation_rate_per_day' => 0.38,
@@ -500,7 +503,39 @@ class FilamentAdminAccessTest extends TestCase
             ->assertHasNoErrors();
 
         $material->refresh();
+        $this->assertSame(585.0, (float) $material->replacement_cost);
+        $this->assertSame(4, (int) $material->useful_life_years);
+        $this->assertSame(12.1875, (float) $material->asset_monthly_depreciation);
+        $this->assertSame(0.4063, (float) $material->asset_daily_depreciation);
         $this->assertSame(0.38, (float) $material->depreciation_rate_per_day);
         $this->assertSame(2.62, (float) $material->effective_daily_rate);
+    }
+
+    public function test_fixed_asset_cost_summary_calculates_4_year_depreciation_and_site_breakdown(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+        $material->update([
+            'replacement_cost' => 585.00,
+            'useful_life_years' => 4,
+        ]);
+
+        // EPU has 500 units of SCAF-CL-01 and 250 units of SCAF-HF-SET from seeder
+        $period = now()->format('Y-m');
+        $component = Livewire::actingAs($admin)
+            ->test(CostSummaryReport::class)
+            ->set('period', $period)
+            ->call('selectSite', $epu->id)
+            ->assertHasNoErrors();
+
+        $html = $component->html();
+        // 500 * 585 = 292,500.00 asset value for SCAF-CL-01; / 48 = 6,093.75 monthly cost
+        $this->assertStringContainsString('Itemized Material Cost Breakdown', $html);
+        $this->assertStringContainsString('292,500.00', $html);
+        $this->assertStringContainsString('6,093.75', $html);
+        $this->assertStringContainsString('6-Month Overall Scaffolding Cost Total', $html);
     }
 }

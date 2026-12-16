@@ -30,6 +30,10 @@ class CostSummaryReport extends Page
     #[Url]
     public string $period = '';
 
+    public bool $includeInternal = true;
+
+    public ?int $selectedSiteId = null;
+
     public static function canAccess(): bool
     {
         return FilamentRoleAccess::canViewRentals();
@@ -42,11 +46,16 @@ class CostSummaryReport extends Page
         }
     }
 
+    public function selectSite(int $siteId): void
+    {
+        $this->selectedSiteId = $this->selectedSiteId === $siteId ? null : $siteId;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
             Action::make('edit_material_rates')
-                ->label('Edit Material Rates / Depreciation')
+                ->label('Edit Material Cost / Useful Life')
                 ->icon('heroicon-o-adjustments-horizontal')
                 ->color('gray')
                 ->visible(fn (): bool => FilamentRoleAccess::canManageRentals() || FilamentRoleAccess::canManageMaterials())
@@ -63,11 +72,26 @@ class CostSummaryReport extends Page
                             }
                             $material = Material::find($state);
                             if ($material) {
+                                $set('replacement_cost', (float) $material->replacement_cost);
+                                $set('useful_life_years', (int) ($material->useful_life_years ?: 4));
                                 $set('market_rate_per_day', (float) $material->market_rate_per_day);
                                 $set('eeig_discount_percent', (float) $material->eeig_discount_percent);
                                 $set('depreciation_rate_per_day', (float) $material->depreciation_rate_per_day);
                             }
                         }),
+                    Forms\Components\TextInput::make('replacement_cost')
+                        ->label('Purchase / Replacement Cost (ETB)')
+                        ->numeric()
+                        ->minValue(0)
+                        ->required(),
+                    Forms\Components\TextInput::make('useful_life_years')
+                        ->label('Useful Life (Years)')
+                        ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(50)
+                        ->default(4)
+                        ->required(),
                     Forms\Components\TextInput::make('market_rate_per_day')
                         ->label('Market Rate / Day (ETB)')
                         ->numeric()
@@ -80,17 +104,19 @@ class CostSummaryReport extends Page
                         ->maxValue(100)
                         ->required(),
                     Forms\Components\TextInput::make('depreciation_rate_per_day')
-                        ->label('Depreciation Rate / Day (ETB)')
+                        ->label('Rental Depr. Rate / Day (ETB)')
                         ->numeric()
                         ->minValue(0)
                         ->required(),
                     Forms\Components\Toggle::make('recompute_period')
-                        ->label(fn (): string => "Recompute rentals for {$this->period} after saving")
+                        ->label(fn (): string => "Recompute rental snapshots for {$this->period} after saving")
                         ->default(true),
                 ])
                 ->action(function (array $data, CalculateRentalCost $calculator): void {
                     $material = Material::findOrFail((int) $data['material_id']);
                     $material->update([
+                        'replacement_cost' => $data['replacement_cost'],
+                        'useful_life_years' => (int) $data['useful_life_years'],
                         'market_rate_per_day' => $data['market_rate_per_day'],
                         'eeig_discount_percent' => $data['eeig_discount_percent'],
                         'depreciation_rate_per_day' => $data['depreciation_rate_per_day'],
@@ -100,10 +126,11 @@ class CostSummaryReport extends Page
                         $calculator->computeForPeriod($this->period);
                     }
 
+                    $fresh = $material->fresh();
                     Notification::make()
                         ->success()
-                        ->title("Updated rates for {$material->name}")
-                        ->body('Effective/day is now ETB '.number_format($material->fresh()->effective_daily_rate, 4).'.')
+                        ->title("Updated {$material->name}")
+                        ->body('Monthly asset depr.: ETB '.number_format($fresh->asset_monthly_depreciation, 4).' | Daily: ETB '.number_format($fresh->asset_daily_depreciation, 4).'.')
                         ->send();
                 }),
             Action::make('compute_rentals')
@@ -133,22 +160,35 @@ class CostSummaryReport extends Page
     protected function getViewData(): array
     {
         $reportService = app(ConsolidationReportService::class);
-        $rows = $reportService->getCostSummaryReport($this->period);
+        $assetReport = $reportService->getAssetCostSummaryReport($this->period);
+        $monthlyTrend = $reportService->getOverallMonthlyAssetTrend($this->period, 6);
 
-        $totalDepreciation = $rows->sum('depreciation_cost');
-        $totalSubtotal = $rows->sum('subtotal_cost');
-        $totalVat = $rows->sum('vat_amount');
-        $grandTotal = $rows->sum('grand_total_cost');
-        $totalItems = $rows->sum('total_items_rented');
+        $visibleSites = $this->includeInternal
+            ? $assetReport['sites']
+            : $assetReport['sites']->where('is_internal', false)->values();
+
+        // Default to first site with stock if none selected yet? Keep null until clicked, or allow instant click!
+        $selectedSite = $this->selectedSiteId
+            ? $assetReport['sites']->firstWhere('site_id', $this->selectedSiteId)
+            : null;
+
+        $activeTotals = $this->includeInternal
+            ? $assetReport['overall_totals']
+            : $assetReport['project_totals'];
 
         return [
-            'rows' => $rows,
             'period' => $this->period,
-            'totalDepreciation' => $totalDepreciation,
-            'totalSubtotal' => $totalSubtotal,
-            'totalVat' => $totalVat,
-            'grandTotal' => $grandTotal,
-            'totalItems' => $totalItems,
+            'asOfDate' => $assetReport['as_of_date'],
+            'visibleSites' => $visibleSites,
+            'projectTotals' => $assetReport['project_totals'],
+            'internalTotals' => $assetReport['internal_totals'],
+            'overallTotals' => $assetReport['overall_totals'],
+            'activeTotals' => $activeTotals,
+            'selectedSite' => $selectedSite,
+            'monthlyTrend' => $monthlyTrend,
+            'cumulativeAssetDepr' => round((float) $monthlyTrend->sum('monthly_depreciation'), 2),
+            'cumulativeVat' => round((float) $monthlyTrend->sum('vat_amount'), 2),
+            'cumulativeGrandTotal' => round((float) $monthlyTrend->sum('grand_total_cost'), 2),
         ];
     }
 }
