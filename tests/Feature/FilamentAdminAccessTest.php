@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Inventory\RecordMaterialTransaction;
 use App\Filament\Pages\CostSummaryReport;
+use App\Filament\Pages\MaterialDashboard;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\MaterialResource\Pages\CreateMaterial;
@@ -537,5 +538,45 @@ class FilamentAdminAccessTest extends TestCase
         $this->assertStringContainsString('292,500.00', $html);
         $this->assertStringContainsString('6,093.75', $html);
         $this->assertStringContainsString('6-Month Overall Scaffolding Cost Total', $html);
+    }
+
+    public function test_rentals_and_leases_hidden_from_admin_navigation_and_material_dashboard_volume_is_exact(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->assertFalse(RentalResource::shouldRegisterNavigation());
+
+        $admin = User::where('email', 'admin@eecproducts.com')->firstOrFail();
+        $material = Material::where('item_code', 'SCAF-CL-01')->firstOrFail();
+        $central = Site::where('is_central_store', true)->firstOrFail();
+        $epu = Site::where('code', 'EPU')->firstOrFail();
+
+        // Seeder puts 2,000 SCAF-CL-01 in Central Store and transfers 500 to EPU (net company stock = 2,000)
+        // Record 100 damaged at EPU -> net company stock must become 1,900 (not 2,000 + 500 + 500 + 100 = 3,100)
+        app(RecordMaterialTransaction::class)->execute([
+            'site_id' => $epu->id,
+            'material_id' => $material->id,
+            'direction' => 'damaged',
+            'quantity' => 100,
+            'transaction_date' => now()->toDateString(),
+            'created_by' => $admin->id,
+            'status' => 'approved',
+        ]);
+
+        // Pending transaction should not affect approved stock volume
+        app(RecordMaterialTransaction::class)->execute([
+            'site_id' => $central->id,
+            'material_id' => $material->id,
+            'direction' => 'in',
+            'quantity' => 777,
+            'transaction_date' => now()->toDateString(),
+            'created_by' => $admin->id,
+            'status' => 'pending_approval',
+        ]);
+
+        $component = Livewire::actingAs($admin)->test(MaterialDashboard::class);
+        $txVolumes = $component->viewData('txVolumes');
+
+        $this->assertSame(1900.0, (float) $txVolumes[$material->id]);
     }
 }

@@ -83,4 +83,30 @@ class ScaffoldingUiTest extends TestCase
         $response->assertOk();
         $response->assertSee('Stock Balance Anomalies');
     }
+
+    public function test_viewer_inventory_visual_dashboard_and_navigation_load(): void
+    {
+        $response = $this->get(route('reports.inventory-charts'));
+        $response->assertOk();
+        $response->assertSee('Inventory Visual Dashboard');
+        $response->assertSee('Total Company Inventory');
+
+        $dash = $this->get(route('dashboard'));
+        $dash->assertOk();
+        $dash->assertSee('Material Dashboard');
+        $dash->assertSee('Inventory Visual Dashboard');
+        $dash->assertSee('Company Balance Sheet');
+        $dash->assertSee('COST Summary');
+        $dash->assertDontSee('Materials Catalog');
+    }
+
+    public function test_viewer_cost_summary_supports_site_breakdown(): void
+    {
+        $site = Site::where('code', 'EPU')->firstOrFail();
+
+        $response = $this->get(route('reports.cost-summary', ['site_id' => $site->id]));
+        $response->assertOk();
+        $response->assertSee('Itemized Breakdown');
+        $response->assertSee('OVERALL COMPANY SCAFFOLDING TOTAL');
+    }
 }

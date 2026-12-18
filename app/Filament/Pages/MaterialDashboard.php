@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Inventory\GetSiteBalanceAsOf;
 use App\Models\Material;
 use App\Models\MaterialTransaction;
 use App\Models\Rental;
@@ -79,14 +80,22 @@ class MaterialDashboard extends Page
         $lastRevenue = (float) Rental::where('billing_period', $lastPeriod)->sum('grand_total_cost');
         $revenueDelta = $lastRevenue > 0 ? (($currentRevenue - $lastRevenue) / $lastRevenue) * 100 : 0;
 
-        /* ─── Central store ─── */
+        /* ─── Central store & exact net stock volumes ─── */
+        /** @var GetSiteBalanceAsOf $balanceAction */
+        $balanceAction = app(GetSiteBalanceAsOf::class);
+        $matrixData = $balanceAction->companyWideMatrix();
+
         $centralStore = Site::where('is_central_store', true)->first();
         $depotStock = 0.0;
         $depotOut = 0.0;
         if ($centralStore) {
-            $depotIn = (float) MaterialTransaction::where('site_id', $centralStore->id)->whereIn('direction', ['in', 'adjustment'])->sum('quantity');
-            $depotOut = (float) MaterialTransaction::where('site_id', $centralStore->id)->whereIn('direction', ['out', 'transfer_out'])->sum('quantity');
-            $depotStock = max(0.0, $depotIn - $depotOut);
+            foreach ($matrixData['matrix'] as $matBalances) {
+                $depotStock += max(0.0, (float) ($matBalances[$centralStore->id] ?? 0.0));
+            }
+            $depotOut = (float) MaterialTransaction::where('site_id', $centralStore->id)
+                ->where('status', 'approved')
+                ->whereIn('direction', ['out', 'transfer_out', 'damaged', 'lost'])
+                ->sum('quantity');
         }
 
         /* ─── Category-filtered material list ─── */
@@ -96,15 +105,13 @@ class MaterialDashboard extends Page
         }
         $materials = $materialsQuery->get();
 
-        /* ─── Per-material enrichment: transaction volume + top-3 sites ─── */
+        /* ─── Per-material exact net company stock & transaction counts ─── */
         $materialIds = $materials->pluck('id');
 
-        $txVolumes = MaterialTransaction::whereIn('material_id', $materialIds)
-            ->selectRaw('material_id, SUM(quantity) as total_qty, COUNT(*) as tx_count')
-            ->groupBy('material_id')
-            ->pluck('total_qty', 'material_id');
+        $txVolumes = collect($matrixData['totals'])->map(fn ($qty): float => max(0.0, round((float) $qty, 2)));
 
         $txCounts = MaterialTransaction::whereIn('material_id', $materialIds)
+            ->where('status', 'approved')
             ->selectRaw('material_id, COUNT(*) as cnt')
             ->groupBy('material_id')
             ->pluck('cnt', 'material_id');
@@ -126,7 +133,7 @@ class MaterialDashboard extends Page
         $scaffoldingRevenue = (float) ($categoryRevenue['Scaffolding']->revenue ?? 0);
         $formworkRevenue = (float) ($categoryRevenue['Formwork']->revenue ?? 0);
 
-        /* ─── 6-month transaction trend ─── */
+        /* ─── 6-month approved transaction trend ─── */
         $months = collect(range(5, 0))->map(fn (int $n): string => Carbon::now()->subMonths($n)->format('Y-m'));
         $monthLabels = $months->map(fn ($ym): string => Carbon::createFromFormat('Y-m', $ym)->format('M Y'))->toArray();
 
@@ -135,13 +142,15 @@ class MaterialDashboard extends Page
 
         foreach ($months as $ym) {
             [$y, $m] = explode('-', $ym);
-            $s = (float) MaterialTransaction::whereHas('material', fn ($q) => $q->where('category', 'Scaffolding'))
-                ->whereYear('created_at', $y)
-                ->whereMonth('created_at', $m)
+            $s = (float) MaterialTransaction::where('status', 'approved')
+                ->whereHas('material', fn ($q) => $q->where('category', 'Scaffolding'))
+                ->whereYear('transaction_date', $y)
+                ->whereMonth('transaction_date', $m)
                 ->sum('quantity');
-            $f = (float) MaterialTransaction::whereHas('material', fn ($q) => $q->where('category', 'Formwork'))
-                ->whereYear('created_at', $y)
-                ->whereMonth('created_at', $m)
+            $f = (float) MaterialTransaction::where('status', 'approved')
+                ->whereHas('material', fn ($q) => $q->where('category', 'Formwork'))
+                ->whereYear('transaction_date', $y)
+                ->whereMonth('transaction_date', $m)
                 ->sum('quantity');
             $scaffoldingTrend[] = round($s, 0);
             $formworkTrend[] = round($f, 0);

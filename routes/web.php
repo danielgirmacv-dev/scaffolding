@@ -23,5 +23,6 @@ Route::get('/invoices/{invoice}/print', [InvoicePrintController::class, 'show'])
 Route::prefix('reports')->name('reports.')->group(function () {
     Route::get('/company-balance', [ReportController::class, 'companyBalance'])->name('company-balance');
     Route::get('/cost-summary', [ReportController::class, 'costSummary'])->name('cost-summary');
+    Route::get('/inventory-charts', [ReportController::class, 'inventoryCharts'])->name('inventory-charts');
     Route::get('/anomalies', [ReportController::class, 'anomalies'])->name('anomalies');
 });

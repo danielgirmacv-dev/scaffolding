@@ -711,26 +711,30 @@
             Project Sites
         </a>
         <a href="{{ route('materials.index') }}" class="nav-item {{ request()->routeIs('materials.*') ? 'active' : '' }}">
-            <i data-lucide="package" class="nav-icon"></i>
-            Materials Catalog
+            <i data-lucide="layout-grid" class="nav-icon"></i>
+            Material Dashboard
         </a>
         <a href="{{ route('transactions.index') }}" class="nav-item {{ request()->routeIs('transactions.*') ? 'active' : '' }}">
             <i data-lucide="arrow-left-right" class="nav-icon"></i>
             Stock Movements
         </a>
-
-        <span class="nav-section-label">Finance</span>
-        <a href="{{ route('rentals.index') }}" class="nav-item {{ request()->routeIs('rentals.*') ? 'active' : '' }}">
-            <i data-lucide="receipt" class="nav-icon"></i>
-            Rental Records
+        <a href="{{ route('reports.inventory-charts') }}" class="nav-item {{ request()->routeIs('reports.inventory-charts') ? 'active' : '' }}">
+            <i data-lucide="bar-chart-2" class="nav-icon"></i>
+            Inventory Visual Dashboard
         </a>
+
+        <span class="nav-section-label">Finance &amp; Reports</span>
         <a href="{{ route('reports.company-balance') }}" class="nav-item {{ request()->routeIs('reports.company-balance') ? 'active' : '' }}">
-            <i data-lucide="bar-chart-3" class="nav-icon"></i>
-            Company Balance
+            <i data-lucide="table-2" class="nav-icon"></i>
+            Company Balance Sheet
         </a>
         <a href="{{ route('reports.cost-summary') }}" class="nav-item {{ request()->routeIs('reports.cost-summary') ? 'active' : '' }}">
             <i data-lucide="file-spreadsheet" class="nav-icon"></i>
-            Cost Summary
+            COST Summary
+        </a>
+        <a href="{{ route('rentals.index') }}" class="nav-item {{ request()->routeIs('rentals.*') ? 'active' : '' }}">
+            <i data-lucide="receipt" class="nav-icon"></i>
+            Rental Records
         </a>
         <a href="{{ route('reports.anomalies') }}" class="nav-item {{ request()->routeIs('reports.anomalies') ? 'active' : '' }}">
             <i data-lucide="alert-triangle" class="nav-icon"></i>
@@ -744,10 +748,10 @@
 
     <div class="sidebar-footer">
         <div class="sidebar-user">
-            <div class="user-avatar">A</div>
+            <div class="user-avatar">V</div>
             <div class="user-info">
-                <p>EEIG Admin</p>
-                <span>Administrator</span>
+                <p>EEIG Viewer</p>
+                <span>Read-Only Dashboard</span>
             </div>
         </div>
     </div>
