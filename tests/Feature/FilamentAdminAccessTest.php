@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Inventory\RecordMaterialTransaction;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\CostSummaryReport;
 use App\Filament\Pages\MaterialDashboard;
 use App\Filament\Resources\InvoiceResource;
@@ -578,5 +579,25 @@ class FilamentAdminAccessTest extends TestCase
         $txVolumes = $component->viewData('txVolumes');
 
         $this->assertSame(1900.0, (float) $txVolumes[$material->id]);
+    }
+
+    public function test_branded_admin_login_page_renders_and_authenticates(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('Sign in to EEIG Admin')
+            ->assertSee('EEIG / EEC Enterprise Portal')
+            ->assertSee('Open Viewer Dashboard');
+
+        Livewire::test(Login::class)
+            ->set('data.email', 'admin@eecproducts.com')
+            ->set('data.password', 'password')
+            ->call('authenticate')
+            ->assertHasNoErrors()
+            ->assertRedirect('/admin');
+
+        $this->assertAuthenticated();
     }
 }
